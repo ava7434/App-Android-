@@ -6,7 +6,7 @@
  * Condivisione tra familiari con link, QR o file: niente cloud.
  * ============================================================ */
 
-const APP_VERSION = 8;
+const APP_VERSION = 9;
 const STORE_KEY = 'carte.v1';
 const OWNER_KEY = 'carte.filtro';
 const TOMBSTONE_DAYS = 180;
@@ -68,7 +68,7 @@ const KNOWN_SITES = {
   ryanair: 'ryanair.com', payback: 'payback.it', amex: 'americanexpress.com', mcdonalds: 'mcdonalds.it',
   burgerking: 'burgerking.it', lush: 'lush.com', primark: 'primark.com', terranova: 'terranovastyle.com',
   carpisa: 'carpisa.it', yamamay: 'yamamay.com', piazzaitalia: 'piazzaitalia.it', globo: 'globoshop.it',
-  desigual: 'desigual.com', kiabi: 'kiabi.it', lindt: 'lindt.it', libraccio: 'libraccio.it', grancasa: 'grancasa.it',
+  granmercato: 'gran-mercato.it', desigual: 'desigual.com', kiabi: 'kiabi.it', lindt: 'lindt.it', libraccio: 'libraccio.it', grancasa: 'grancasa.it',
   scarpamondo: 'scarpamondo.it', roadhouse: 'roadhouse.it', galbusera: 'galbusera.it', equi: 'equi.it',
   scarpescarpe: 'scarpescarpe.it', scarpeescarpe: 'scarpescarpe.it', stroili: 'stroilioro.com',
   stroilioro: 'stroilioro.com', auchan: 'auchan.it', chicco: 'chicco.it', caddys: 'caddys.it',
