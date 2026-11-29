@@ -1,0 +1,16 @@
+Ciao! 📇 Vi ho appena mandato il file con tutte le carte fedeltà e i loghi. Per aggiungerle all'app Carte:
+
+📱 Android
+1. Tocca il file qui sopra e salvalo (tieni premuto → Salva)
+2. Apri l'app Carte → Famiglia (icona in alto a destra)
+3. Apri file ricevuto o backup → scegli il file (in Download) → Aggiungi alle mie carte
+
+🍎 iPhone
+1. Tocca il file qui sopra → tasto Condividi → Salva su File → Sul mio iPhone → Salva
+2. Apri l'app Carte → Famiglia (icona in alto a destra)
+3. Apri file ricevuto o backup → scegli il file → Aggiungi alle mie carte
+
+Se non avete ancora l'app, apritela da qui: https://ava7434.github.io/App-Android-/
+(su iPhone con Safari → Condividi → Aggiungi alla schermata Home)
+
+Le carte che avete già non si doppiano 👍
