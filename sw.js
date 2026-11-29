@@ -1,6 +1,6 @@
 // Service worker: l'app funziona anche senza connessione.
 // Strategia: risponde subito dalla cache e aggiorna in background.
-const CACHE = 'carte-v7';
+const CACHE = 'carte-v8';
 const LOGOS = 'carte-loghi-3';
 const ASSETS = [
   './', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest',
@@ -25,7 +25,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   // Loghi dei negozi: una volta scaricati restano sul telefono (anche offline)
   const isLogo = (url.hostname === 'www.google.com' && url.pathname === '/s2/favicons') ||
-    url.hostname === 'icons.duckduckgo.com';
+    url.hostname === 'img.logo.dev';
   if (req.method === 'GET' && isLogo) {
     e.respondWith(caches.open(LOGOS).then(async (cache) => {
       const hit = await cache.match(req);

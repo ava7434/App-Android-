@@ -6,7 +6,7 @@
  * Condivisione tra familiari con link, QR o file: niente cloud.
  * ============================================================ */
 
-const APP_VERSION = 7;
+const APP_VERSION = 8;
 const STORE_KEY = 'carte.v1';
 const OWNER_KEY = 'carte.filtro';
 const TOMBSTONE_DAYS = 180;
@@ -101,6 +101,10 @@ function cleanSite(s) {
 }
 
 const siteOf = (c) => cleanSite(c.site) || guessSite(c.name);
+// logo.dev: loghi veri e nitidi. La chiave "pk_" è pubblica per natura (fatta per stare nelle app).
+const LOGO_DEV_KEY = 'pk_dDsDosmQTk2DD_sErbJfKA';
+const logoDevUrl = (domain) =>
+  `https://img.logo.dev/${encodeURIComponent(domain)}?token=${LOGO_DEV_KEY}&size=256&format=png&retina=true&fallback=404`;
 const logoUrl = (domain) => `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=256`;
 const MIN_LOGO = 48; // sotto questa misura il logo verrebbe sgranato: meglio il colore
 const logoCache = new Map(); // sito -> Promise<{ url, cors, w, bg } | null>
@@ -110,7 +114,7 @@ function loadLogoImg(url, cors) {
   return new Promise((res) => {
     const im = new Image();
     if (cors) im.crossOrigin = 'anonymous';
-    im.referrerPolicy = 'no-referrer';
+    if (url.includes('google.com')) im.referrerPolicy = 'no-referrer';
     im.onload = () => res(im);
     im.onerror = () => res(null);
     im.src = url;
@@ -154,10 +158,10 @@ function inspectLogo(im) {
 function findLogo(site) {
   if (logoCache.has(site)) return logoCache.get(site);
   const p = (async () => {
-    // Alcuni negozi hanno il logo solo su www.
-    const domains = site.startsWith('www.') ? [site] : [site, 'www.' + site];
-    for (const dom of domains) {
-      const url = logoUrl(dom);
+    // Prima logo.dev (loghi veri), poi le icone di Google; alcuni negozi le hanno solo su www.
+    const bare = site.replace(/^www\./, '');
+    const urls = [logoDevUrl(bare), logoUrl(bare), logoUrl('www.' + bare)];
+    for (const url of urls) {
       let im = await loadLogoImg(url, true);
       let cors = !!im;
       if (!im) im = await loadLogoImg(url, false);
@@ -184,10 +188,10 @@ function autoLogo(site, cls) {
   im.className = cls;
   im.alt = '';
   im.decoding = 'async';
-  im.referrerPolicy = 'no-referrer';
   im.hidden = true;
   findLogo(site).then((info) => {
     if (!info) { im.remove(); return; }
+    if (info.url.includes('google.com')) im.referrerPolicy = 'no-referrer';
     if (info.cors) im.crossOrigin = 'anonymous';
     im.onload = () => {
       im.hidden = false;
