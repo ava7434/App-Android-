@@ -6,7 +6,7 @@
  * Condivisione tra familiari con link, QR o file: niente cloud.
  * ============================================================ */
 
-const APP_VERSION = 4;
+const APP_VERSION = 5;
 const STORE_KEY = 'carte.v1';
 const OWNER_KEY = 'carte.filtro';
 const TOMBSTONE_DAYS = 180;
@@ -215,7 +215,11 @@ function render() {
     btn.append(label);
     if (!c.img) {
       const site = siteOf(c);
-      if (site) btn.prepend(autoLogo(site, 'tile-logo'));
+      if (site) {
+        const im = autoLogo(site, 'tile-logo');
+        im.addEventListener('logo', () => btn.classList.toggle('has-logo', !im.hidden));
+        btn.prepend(im);
+      }
     }
     btn.onclick = () => showCard(c.id);
     li.appendChild(btn);
