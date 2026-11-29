@@ -6,6 +6,7 @@ App per avere **tutte le carte fedeltà della famiglia sul telefono**, su Androi
 - **Niente cloud, niente account**: le carte restano sul telefono.
 - **Condivisione in famiglia**: con un link (WhatsApp, Messaggi), con un QR da inquadrare o con un file di backup.
 - **Scansione**: aggiungi una carta inquadrando il codice a barre o da una foto.
+- **Loghi**: per ogni carta puoi scegliere un logo o la foto della carta vera.
 - Filtro per persona (Mamma, Papà, …), ricerca e carte più usate in cima.
 - Lo schermo resta acceso mentre mostri la carta alla cassa.
 
@@ -27,6 +28,7 @@ Pulsante **Famiglia** (icona in alto a destra):
 | Come | Quando |
 |---|---|
 | **Invia tutte le carte** | Manda un link via WhatsApp/Messaggi. Chi lo apre vede l'elenco e tocca *Aggiungi*. |
+| **Invia con i loghi (file)** | Come il link, ma include i loghi. Chi lo riceve lo apre da *Famiglia → Apri file ricevuto*. |
 | **Mostra QR / Inquadra QR** | Siete vicini: un telefono mostra il QR, l'altro lo inquadra dall'app. Il modo più rapido. |
 | **Incolla il link ricevuto** | Su iPhone, per mettere le carte nell'app installata (vedi nota). |
 | **Salva / Apri file di backup** | Copia di sicurezza o cambio telefono. |

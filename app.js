@@ -116,15 +116,19 @@ function render() {
   for (const c of list) {
     const li = document.createElement('li');
     const btn = document.createElement('button');
-    btn.className = 'tile' + (isLight(c.color) ? ' light-bg' : '');
-    btn.style.background = c.color;
+    btn.className = 'tile' + (c.img ? ' has-img' : (isLight(c.color) ? ' light-bg' : ''));
+    btn.style.backgroundColor = c.color;
+    if (c.img) btn.style.backgroundImage = `url("${c.img}")`;
     const name = document.createElement('span');
     name.className = 'tile-name';
     name.textContent = c.name;
     const owner = document.createElement('span');
     owner.className = 'tile-owner';
     owner.textContent = c.owner || '';
-    btn.append(name, owner);
+    const label = document.createElement('span');
+    label.className = 'tile-label';
+    label.append(name, owner);
+    btn.append(label);
     btn.onclick = () => showCard(c.id);
     li.appendChild(btn);
     grid.appendChild(li);
@@ -251,9 +255,11 @@ async function keepAwake(on) {
 
 function fillShow(c) {
   const badge = $('#showBadge');
-  badge.style.background = c.color;
+  badge.style.backgroundColor = c.color;
   badge.style.color = isLight(c.color) ? '#17191c' : '#fff';
-  badge.textContent = (c.name.trim()[0] || '?').toUpperCase();
+  badge.classList.toggle('has-img', !!c.img);
+  badge.style.backgroundImage = c.img ? `url("${c.img}")` : '';
+  badge.textContent = c.img ? '' : (c.name.trim()[0] || '?').toUpperCase();
   $('#showName').textContent = c.name;
   $('#showOwner').textContent = c.owner ? 'Carta di ' + c.owner : '';
   $('#showOwner').hidden = !c.owner;
@@ -294,6 +300,38 @@ document.addEventListener('visibilitychange', () => {
 
 let editingId = null;
 let editColor = COLORS[4];
+let editImg = '';
+
+function renderLogo() {
+  const p = $('#logoPreview');
+  p.classList.toggle('has-img', !!editImg);
+  p.style.backgroundImage = editImg ? `url("${editImg}")` : '';
+  p.textContent = editImg ? '' : 'Nessuna';
+  $('#logoRemove').hidden = !editImg;
+}
+
+/** Riduce l'immagine a formato carta (~30 KB) per non appesantire il telefono. */
+async function makeCardImage(file) {
+  const img = await loadImage(file);
+  const iw = img.naturalWidth, ih = img.naturalHeight;
+  const W = 480, H = 302;
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  const ratio = iw / ih;
+  if (ratio > 1.25 && ratio < 2) {
+    // Foto della carta: riempi tutto
+    const k = Math.max(W / iw, H / ih);
+    ctx.drawImage(img, (W - iw * k) / 2, (H - ih * k) / 2, iw * k, ih * k);
+  } else {
+    // Logo: centrato su fondo bianco
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+    const k = Math.min((W * 0.86) / iw, (H * 0.8) / ih);
+    ctx.drawImage(img, (W - iw * k) / 2, (H - ih * k) / 2, iw * k, ih * k);
+  }
+  return cv.toDataURL('image/jpeg', 0.78);
+}
 const form = $('#editForm');
 
 function renderSwatches() {
@@ -336,6 +374,8 @@ function openEditor(id) {
   form.owner.value = c ? (c.owner || '') : (ownerFilter || '');
   form.note.value = c ? (c.note || '') : '';
   editColor = c ? c.color : COLORS[(active().length * 7 + 4) % COLORS.length];
+  editImg = c ? (c.img || '') : '';
+  renderLogo();
   $('#editDelete').hidden = !c;
   $('#editScan').hidden = !!c;
   renderSwatches();
@@ -358,6 +398,7 @@ form.addEventListener('submit', (e) => {
     color: editColor,
     owner: form.owner.value.trim(),
     note: form.note.value.trim(),
+    img: editImg || undefined,
     updatedAt: now(),
   };
   if (editingId) {
@@ -396,6 +437,19 @@ $('#editScan').onclick = () => {
 };
 
 $('#btnAdd').onclick = () => openEditor(null);
+
+$('#logoFile').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    editImg = await makeCardImage(file);
+    renderLogo();
+  } catch {
+    toast('Impossibile usare questa immagine');
+  }
+});
+$('#logoRemove').onclick = () => { editImg = ''; renderLogo(); };
 
 /* ---------------- Scanner ---------------- */
 
@@ -609,6 +663,7 @@ function sanitize(c) {
     color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : COLORS[4],
     owner: String(c.owner || '').slice(0, 30).trim(),
     note: String(c.note || '').slice(0, 300),
+    img: (typeof c.img === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(c.img) && c.img.length < 400000) ? c.img : undefined,
   };
 }
 
@@ -720,12 +775,18 @@ $('#pasteForm').addEventListener('submit', (e) => {
   handleIncoming(t);
 });
 
-$('#famExport').onclick = async () => {
+$('#famShareFile').onclick = () => {
+  if (!active().length) { toast('Non hai ancora carte da inviare'); return; }
+  exportFile('Carte di famiglia (con loghi)');
+};
+$('#famExport').onclick = () => exportFile('Backup carte');
+
+async function exportFile(title) {
   const data = JSON.stringify({ app: 'carte-famiglia', v: 1, exported: new Date().toISOString(), cards: cards.map(sanitize).filter(Boolean) }, null, 1);
   const name = `carte-famiglia-${new Date().toISOString().slice(0, 10)}.json`;
   const file = new File([data], name, { type: 'application/json' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: 'Backup carte' }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.share({ files: [file], title }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
   }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(file);
@@ -733,7 +794,7 @@ $('#famExport').onclick = async () => {
   document.body.appendChild(a);
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-};
+}
 
 $('#famFile').addEventListener('change', async (e) => {
   const file = e.target.files[0];
@@ -765,6 +826,8 @@ function diffImport(list) {
     } else if (inc.updatedAt > (local.updatedAt || 0)) {
       if (inc.deleted && local.deleted) result.push({ inc, kind: 'tomb' });
       else result.push({ inc, kind: inc.deleted ? 'del' : (local.deleted ? 'new' : 'upd'), local });
+    } else if (!inc.deleted && !local.deleted && inc.img && inc.img !== local.img && !local.img) {
+      result.push({ inc: { ...local, img: inc.img }, kind: 'img', local });
     } else {
       result.push({ inc, kind: 'same' });
     }
@@ -785,7 +848,7 @@ async function handleIncoming(text) {
 
 function previewImport(list, link) {
   const diff = diffImport(list);
-  const counts = { new: 0, upd: 0, del: 0 };
+  const counts = { new: 0, upd: 0, del: 0, img: 0 };
   const ul = $('#importList');
   ul.replaceChildren();
   for (const d of diff) {
@@ -800,7 +863,7 @@ function previewImport(list, link) {
     name.textContent = c.name + (c.owner ? ` · ${c.owner}` : '');
     const tag = document.createElement('span');
     tag.className = 'tag';
-    tag.textContent = { new: 'nuova', upd: 'aggiornata', del: 'da eliminare' }[d.kind];
+    tag.textContent = { new: 'nuova', upd: 'aggiornata', del: 'da eliminare', img: 'logo' }[d.kind];
     li.append(dot, name, tag);
     ul.appendChild(li);
   }
@@ -808,7 +871,8 @@ function previewImport(list, link) {
   if (counts.new) parts.push(`${counts.new} ${counts.new === 1 ? 'carta nuova' : 'carte nuove'}`);
   if (counts.upd) parts.push(`${counts.upd} ${counts.upd === 1 ? 'aggiornata' : 'aggiornate'}`);
   if (counts.del) parts.push(`${counts.del} da eliminare`);
-  const changes = counts.new + counts.upd + counts.del;
+  if (counts.img) parts.push(`${counts.img} ${counts.img === 1 ? 'logo' : 'loghi'}`);
+  const changes = counts.new + counts.upd + counts.del + counts.img;
   $('#importSummary').textContent = changes ? parts.join(', ') + '.' : 'Hai già tutte queste carte.';
   $('#importOk').hidden = !changes;
   pendingImport = diff;
@@ -822,12 +886,14 @@ $('#importOk').onclick = () => {
   if (!pendingImport) return;
   let n = 0;
   for (const d of pendingImport) {
-    if (d.kind === 'new' || d.kind === 'upd' || d.kind === 'del' || d.kind === 'tomb') {
+    if (d.kind !== 'same' && d.kind !== 'dup') {
       const local = byId(d.inc.id);
       if (local) {
         const uses = local.uses || 0;
+        // Il link e il QR non portano i loghi: tieni quello già presente
+        const img = d.inc.img || local.img;
         Object.keys(local).forEach((k) => delete local[k]);
-        Object.assign(local, d.inc, d.inc.deleted ? {} : { uses });
+        Object.assign(local, d.inc, d.inc.deleted ? {} : { uses, img });
       } else {
         cards.push(d.inc.deleted ? d.inc : { ...d.inc, uses: 0 });
       }

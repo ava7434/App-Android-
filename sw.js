@@ -1,6 +1,6 @@
 // Service worker: l'app funziona anche senza connessione.
 // Strategia: risponde subito dalla cache e aggiorna in background.
-const CACHE = 'carte-v1';
+const CACHE = 'carte-v2';
 const ASSETS = [
   './', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest',
   'vendor/JsBarcode.all.min.js', 'vendor/qrcode.js', 'vendor/zxing.min.js',

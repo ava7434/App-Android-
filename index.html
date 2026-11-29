@@ -97,6 +97,16 @@
           <legend>Colore</legend>
           <div id="colorList" class="color-list"></div>
         </fieldset>
+        <div class="logo-field">
+          <span class="field-label">Logo o foto della carta</span>
+          <div class="logo-row">
+            <div id="logoPreview" class="logo-preview"></div>
+            <div class="logo-btns">
+              <label class="btn ghost">Scegli immagine<input id="logoFile" type="file" accept="image/*" hidden></label>
+              <button type="button" id="logoRemove" class="btn ghost" hidden>Rimuovi</button>
+            </div>
+          </div>
+        </div>
         <label>Note
           <textarea name="note" rows="2" maxlength="300" placeholder="PIN, scadenza punti… (facoltativo)"></textarea>
         </label>
@@ -129,14 +139,15 @@
       <h3>Invia le carte</h3>
       <button class="btn primary" id="famShare">Invia tutte le carte (WhatsApp, Messaggi…)</button>
       <button class="btn ghost" id="famQr">Mostra QR da inquadrare</button>
+      <button class="btn ghost" id="famShareFile">Invia con i loghi (file)</button>
       <div id="famQrBox" class="qr-box" hidden>
         <canvas id="famQrCanvas"></canvas>
-        <p class="muted small">Sull'altro telefono apri l'app, tocca <b>Famiglia → Inquadra QR</b>.</p>
+        <p class="muted small">Sull'altro telefono apri l'app, tocca <b>Famiglia → Inquadra QR</b>. Il QR e il link non contengono i loghi: per quelli usa <b>Invia con i loghi</b>.</p>
       </div>
       <h3>Ricevi le carte</h3>
       <button class="btn primary" id="famScan">Inquadra QR di un familiare</button>
       <button class="btn ghost" id="famPaste">Incolla il link ricevuto</button>
-      <label class="btn ghost">Apri file di backup<input id="famFile" type="file" accept=".json,application/json" hidden></label>
+      <label class="btn ghost">Apri file ricevuto o backup<input id="famFile" type="file" accept=".json,application/json" hidden></label>
       <h3>Backup</h3>
       <button class="btn ghost" id="famExport">Salva file di backup</button>
       <p class="muted small">Le carte ricevute si aggiungono alle tue. Se una carta è stata modificata, vince la versione più recente; le carte già presenti non vengono duplicate.</p>
