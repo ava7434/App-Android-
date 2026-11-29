@@ -6,6 +6,7 @@
  * Condivisione tra familiari con link, QR o file: niente cloud.
  * ============================================================ */
 
+const APP_VERSION = 4;
 const STORE_KEY = 'carte.v1';
 const OWNER_KEY = 'carte.filtro';
 const TOMBSTONE_DAYS = 180;
@@ -93,7 +94,10 @@ function cleanSite(s) {
 }
 
 const siteOf = (c) => cleanSite(c.site) || guessSite(c.name);
-const logoUrl = (site) => `https://www.google.com/s2/favicons?domain=${encodeURIComponent(site)}&sz=128`;
+const logoUrls = (site) => [
+  `https://www.google.com/s2/favicons?domain=${encodeURIComponent(site)}&sz=128`,
+  `https://icons.duckduckgo.com/ip3/${encodeURIComponent(site)}.ico`,
+];
 
 /** Crea l'immagine del logo; se il logo non esiste o è troppo piccolo, la toglie da sola. */
 function autoLogo(site, cls) {
@@ -103,9 +107,17 @@ function autoLogo(site, cls) {
   im.decoding = 'async';
   im.referrerPolicy = 'no-referrer';
   im.hidden = true;
-  im.onload = () => { im.hidden = im.naturalWidth < 32; };
-  im.onerror = () => im.remove();
-  im.src = logoUrl(site);
+  const urls = logoUrls(site);
+  let i = 0;
+  // Prova il primo servizio; se non trova un logo decente, passa al successivo
+  const next = () => { if (i < urls.length) im.src = urls[i++]; else im.remove(); };
+  im.onerror = next;
+  im.addEventListener('load', () => {
+    if (im.naturalWidth < 32 && i < urls.length) { next(); return; }
+    im.hidden = im.naturalWidth < 32;
+    im.dispatchEvent(new Event('logo'));
+  });
+  next();
   return im;
 }
 
@@ -338,9 +350,9 @@ function fillShow(c) {
   badge.textContent = c.img ? '' : (c.name.trim()[0] || '?').toUpperCase();
   if (!c.img && siteOf(c)) {
     const im = autoLogo(siteOf(c), 'badge-logo');
-    im.onload = () => {
-      if (im.naturalWidth >= 32) { im.hidden = false; badge.textContent = ''; badge.classList.add('auto-logo'); badge.appendChild(im); }
-    };
+    im.addEventListener('logo', () => {
+      if (!im.hidden && showingId === c.id) { badge.textContent = ''; badge.classList.add('auto-logo'); badge.appendChild(im); }
+    });
     badge.classList.remove('auto-logo');
   } else {
     badge.classList.remove('auto-logo');
@@ -400,9 +412,9 @@ function renderLogo() {
   p.textContent = 'Nessun logo';
   if (!site) return;
   const im = autoLogo(site, 'preview-logo');
-  im.onload = () => {
-    if (im.naturalWidth >= 32) { p.textContent = ''; im.hidden = false; p.appendChild(im); }
-  };
+  im.addEventListener('logo', () => {
+    if (!im.hidden && !editImg) { p.textContent = ''; p.appendChild(im); }
+  });
 }
 function renderLogoSoon() { clearTimeout(logoTimer); logoTimer = setTimeout(renderLogo, 500); }
 
@@ -1040,5 +1052,19 @@ checkHash();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    // Controlla gli aggiornamenti ogni volta che l'app torna in primo piano
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') reg.update().catch(() => {});
+    });
+  }).catch(() => {});
+  // Nuova versione installata: ricarica subito (se non stai mostrando una carta)
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloaded) return;
+    reloaded = true;
+    if (!document.querySelector('dialog[open]')) location.reload();
+  });
 }
+$('#appVersion').textContent = 'Versione ' + APP_VERSION;

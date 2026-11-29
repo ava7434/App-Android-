@@ -1,6 +1,6 @@
 // Service worker: l'app funziona anche senza connessione.
 // Strategia: risponde subito dalla cache e aggiorna in background.
-const CACHE = 'carte-v3';
+const CACHE = 'carte-v4';
 const LOGOS = 'carte-loghi';
 const ASSETS = [
   './', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest',
@@ -24,7 +24,9 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
   // Loghi dei negozi: una volta scaricati restano sul telefono (anche offline)
-  if (req.method === 'GET' && url.hostname === 'www.google.com' && url.pathname === '/s2/favicons') {
+  const isLogo = (url.hostname === 'www.google.com' && url.pathname === '/s2/favicons') ||
+    url.hostname === 'icons.duckduckgo.com';
+  if (req.method === 'GET' && isLogo) {
     e.respondWith(caches.open(LOGOS).then(async (cache) => {
       const hit = await cache.match(req);
       if (hit) return hit;
@@ -39,7 +41,8 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const cached = await cache.match(key, { ignoreSearch: true });
-      const network = fetch(req)
+      // no-cache: chiede sempre al server se c'è una versione nuova (risposta veloce se non c'è)
+      const network = fetch(req, { cache: 'no-cache' })
         .then((res) => { if (res.ok) cache.put(key, res.clone()); return res; })
         .catch(() => cached);
       if (cached) { e.waitUntil(network); return cached; }
