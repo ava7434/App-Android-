@@ -6,7 +6,7 @@
  * Condivisione tra familiari con link, QR o file: niente cloud.
  * ============================================================ */
 
-const APP_VERSION = 6;
+const APP_VERSION = 7;
 const STORE_KEY = 'carte.v1';
 const OWNER_KEY = 'carte.filtro';
 const TOMBSTONE_DAYS = 180;
@@ -68,6 +68,8 @@ const KNOWN_SITES = {
   ryanair: 'ryanair.com', payback: 'payback.it', amex: 'americanexpress.com', mcdonalds: 'mcdonalds.it',
   burgerking: 'burgerking.it', lush: 'lush.com', primark: 'primark.com', terranova: 'terranovastyle.com',
   carpisa: 'carpisa.it', yamamay: 'yamamay.com', piazzaitalia: 'piazzaitalia.it', globo: 'globoshop.it',
+  desigual: 'desigual.com', kiabi: 'kiabi.it', lindt: 'lindt.it', libraccio: 'libraccio.it', grancasa: 'grancasa.it',
+  scarpamondo: 'scarpamondo.it', roadhouse: 'roadhouse.it', galbusera: 'galbusera.it', equi: 'equi.it',
   scarpescarpe: 'scarpescarpe.it', scarpeescarpe: 'scarpescarpe.it', stroili: 'stroilioro.com',
   stroilioro: 'stroilioro.com', auchan: 'auchan.it', chicco: 'chicco.it', caddys: 'caddys.it',
   naturasi: 'naturasi.it', eataly: 'eataly.net', esselungaacasa: 'esselunga.it', famiglia: '',
@@ -99,11 +101,84 @@ function cleanSite(s) {
 }
 
 const siteOf = (c) => cleanSite(c.site) || guessSite(c.name);
-// Solo Google: il servizio di riserva restituiva icone "non trovato" al posto dei loghi
-const logoUrls = (site) => [`https://www.google.com/s2/favicons?domain=${encodeURIComponent(site)}&sz=256`];
+const logoUrl = (domain) => `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=256`;
 const MIN_LOGO = 48; // sotto questa misura il logo verrebbe sgranato: meglio il colore
+const logoCache = new Map(); // sito -> Promise<{ url, cors, w, bg } | null>
 
-/** Crea l'immagine del logo; se il logo non esiste o è troppo piccolo, la toglie da sola. */
+/** Carica un'immagine; con cors=true si possono leggere i colori. */
+function loadLogoImg(url, cors) {
+  return new Promise((res) => {
+    const im = new Image();
+    if (cors) im.crossOrigin = 'anonymous';
+    im.referrerPolicy = 'no-referrer';
+    im.onload = () => res(im);
+    im.onerror = () => res(null);
+    im.src = url;
+  });
+}
+
+/** Legge i pixel del logo: riconosce l'icona "non trovato" di Google e il colore di sfondo. */
+function inspectLogo(im) {
+  const n = 64;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = n;
+  const ctx = cv.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(im, 0, 0, n, n);
+  const d = ctx.getImageData(0, 0, n, n).data; // lancia un errore se l'immagine non è leggibile
+  let opaque = 0, grey = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 128) continue;
+    opaque++;
+    const r = d[i], g = d[i + 1], b = d[i + 2];
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    if (mx - mn < 18 && mx > 130 && mx < 215) grey++;
+  }
+  // Icona "non trovato": cerchio grigio con freccia bianca
+  if (!opaque || grey / opaque > 0.45) return { missing: true };
+  // Colore dei bordi: se è uniforme diventa lo sfondo della scheda
+  const edge = [];
+  for (let k = 0; k < n; k++) {
+    for (const [x, y] of [[k, 0], [k, n - 1], [0, k], [n - 1, k], [k, 1], [k, n - 2], [1, k], [n - 2, k]]) {
+      const i = (y * n + x) * 4;
+      edge.push([d[i], d[i + 1], d[i + 2], d[i + 3]]);
+    }
+  }
+  const solid = edge.filter((p) => p[3] > 200);
+  if (solid.length < edge.length * 0.8) return { bg: null }; // bordi trasparenti: sfondo bianco
+  const avg = [0, 1, 2].map((j) => Math.round(solid.reduce((t, p) => t + p[j], 0) / solid.length));
+  const spread = solid.reduce((t, p) => t + Math.abs(p[0] - avg[0]) + Math.abs(p[1] - avg[1]) + Math.abs(p[2] - avg[2]), 0) / solid.length;
+  if (spread > 40) return { bg: null };
+  return { bg: '#' + avg.map((v) => v.toString(16).padStart(2, '0')).join('') };
+}
+
+function findLogo(site) {
+  if (logoCache.has(site)) return logoCache.get(site);
+  const p = (async () => {
+    // Alcuni negozi hanno il logo solo su www.
+    const domains = site.startsWith('www.') ? [site] : [site, 'www.' + site];
+    for (const dom of domains) {
+      const url = logoUrl(dom);
+      let im = await loadLogoImg(url, true);
+      let cors = !!im;
+      if (!im) im = await loadLogoImg(url, false);
+      if (!im || im.naturalWidth < MIN_LOGO) continue;
+      let info = { bg: null };
+      if (cors) {
+        try { info = inspectLogo(im); } catch { cors = false; }
+      }
+      if (info.missing) continue;
+      return { url, cors, w: im.naturalWidth, bg: info.bg };
+    }
+    return null;
+  })();
+  logoCache.set(site, p);
+  return p;
+}
+
+/**
+ * Crea l'immagine del logo (nascosta finché non è pronta).
+ * Quando il logo c'è, lancia l'evento "logo" con im.dataset.bg = colore di sfondo.
+ */
 function autoLogo(site, cls) {
   const im = new Image();
   im.className = cls;
@@ -111,20 +186,28 @@ function autoLogo(site, cls) {
   im.decoding = 'async';
   im.referrerPolicy = 'no-referrer';
   im.hidden = true;
-  const urls = logoUrls(site);
-  let i = 0;
-  // Prova il primo servizio; se non trova un logo decente, passa al successivo
-  const next = () => { if (i < urls.length) im.src = urls[i++]; else im.remove(); };
-  im.onerror = next;
-  im.addEventListener('load', () => {
-    if (im.naturalWidth < MIN_LOGO && i < urls.length) { next(); return; }
-    im.hidden = im.naturalWidth < MIN_LOGO;
-    // Non ingrandire oltre la misura reale, altrimenti si vede sgranato
-    im.style.maxWidth = im.style.maxHeight = im.naturalWidth + 'px';
-    im.dispatchEvent(new Event('logo'));
+  findLogo(site).then((info) => {
+    if (!info) { im.remove(); return; }
+    if (info.cors) im.crossOrigin = 'anonymous';
+    im.onload = () => {
+      im.hidden = false;
+      // Al massimo 2 volte la misura reale, così non si vede sgranato
+      const max = Math.round((info.w * 2) / Math.min(window.devicePixelRatio || 1, 3));
+      im.style.maxWidth = im.style.maxHeight = Math.max(max, 48) + 'px';
+      if (info.bg) im.dataset.bg = info.bg;
+      im.dispatchEvent(new Event('logo'));
+    };
+    im.onerror = () => im.remove();
+    im.src = info.url;
   });
-  next();
   return im;
+}
+
+/** Applica il colore di sfondo del logo a un elemento (scheda, riquadro). */
+function applyLogoBg(el, im) {
+  const bg = im.dataset.bg || '#ffffff';
+  el.style.setProperty('--logo-bg', bg);
+  el.classList.toggle('logo-dark', !isLight(bg));
 }
 
 let cards = loadCards();
@@ -223,7 +306,7 @@ function render() {
       const site = siteOf(c);
       if (site) {
         const im = autoLogo(site, 'tile-logo');
-        im.addEventListener('logo', () => btn.classList.toggle('has-logo', !im.hidden));
+        im.addEventListener('logo', () => { btn.classList.add('has-logo'); applyLogoBg(btn, im); });
         btn.prepend(im);
       }
     }
@@ -361,7 +444,7 @@ function fillShow(c) {
   if (!c.img && siteOf(c)) {
     const im = autoLogo(siteOf(c), 'badge-logo');
     im.addEventListener('logo', () => {
-      if (!im.hidden && showingId === c.id) { badge.textContent = ''; badge.classList.add('auto-logo'); badge.appendChild(im); }
+      if (showingId === c.id) { badge.textContent = ''; badge.classList.add('auto-logo'); applyLogoBg(badge, im); badge.appendChild(im); }
     });
     badge.classList.remove('auto-logo');
   } else {
@@ -415,6 +498,7 @@ function renderLogo() {
   p.classList.toggle('has-img', !!editImg);
   p.style.backgroundImage = editImg ? `url("${editImg}")` : '';
   p.replaceChildren();
+  p.classList.remove('auto-logo');
   $('#logoRemove').hidden = !editImg;
   const site = cleanSite(form.site.value) || guessSite(form.name.value);
   form.site.placeholder = guessSite(form.name.value) || 'es. negozio.it';
@@ -424,7 +508,7 @@ function renderLogo() {
   if (!site) return;
   const im = autoLogo(site, 'preview-logo');
   im.addEventListener('logo', () => {
-    if (!im.hidden && !editImg) { p.textContent = ''; p.appendChild(im); }
+    if (!editImg) { p.textContent = ''; applyLogoBg(p, im); p.classList.add('auto-logo'); p.appendChild(im); }
   });
 }
 function renderLogoSoon() { clearTimeout(logoTimer); logoTimer = setTimeout(renderLogo, 500); }

@@ -1,7 +1,7 @@
 // Service worker: l'app funziona anche senza connessione.
 // Strategia: risponde subito dalla cache e aggiorna in background.
-const CACHE = 'carte-v6';
-const LOGOS = 'carte-loghi-2';
+const CACHE = 'carte-v7';
+const LOGOS = 'carte-loghi-3';
 const ASSETS = [
   './', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest',
   'vendor/JsBarcode.all.min.js', 'vendor/qrcode.js', 'vendor/zxing.min.js',
@@ -31,7 +31,8 @@ self.addEventListener('fetch', (e) => {
       const hit = await cache.match(req);
       if (hit) return hit;
       const res = await fetch(req);
-      if (res.ok || res.type === 'opaque') cache.put(req, res.clone());
+      // Solo risposte leggibili: una copia "opaca" impedirebbe poi di leggere i colori del logo
+      if (res.ok && res.type !== 'opaque') cache.put(req, res.clone());
       return res;
     }));
     return;
