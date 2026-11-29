@@ -6,7 +6,7 @@ App per avere **tutte le carte fedeltà della famiglia sul telefono**, su Androi
 - **Niente cloud, niente account**: le carte restano sul telefono.
 - **Condivisione in famiglia**: con un link (WhatsApp, Messaggi), con un QR da inquadrare o con un file di backup.
 - **Scansione**: aggiungi una carta inquadrando il codice a barre o da una foto.
-- **Loghi**: per ogni carta puoi scegliere un logo o la foto della carta vera.
+- **Loghi automatici**: il logo del negozio si cerca da solo dal nome (es. Esselunga → esselunga.it). A Google viene inviato solo il nome del sito, mai il numero della carta. In alternativa puoi scegliere un'immagine o la foto della carta.
 - Filtro per persona (Mamma, Papà, …), ricerca e carte più usate in cima.
 - Lo schermo resta acceso mentre mostri la carta alla cassa.
 

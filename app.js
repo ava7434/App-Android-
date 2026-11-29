@@ -37,6 +37,78 @@ function norm(s) {
 
 /* ---------------- Archivio ---------------- */
 
+/* ---------------- Loghi automatici ----------------
+ * Dal nome del negozio si ricava il sito (es. "Esselunga" -> esselunga.it)
+ * e si mostra la sua icona. A Google viene inviato solo il nome del sito,
+ * mai il numero della carta. Le icone restano in cache per l'uso offline. */
+const KNOWN_SITES = {
+  esselunga: 'esselunga.it', coop: 'coop.it', ipercoop: 'coop.it', conad: 'conad.it', carrefour: 'carrefour.it',
+  lidl: 'lidl.it', eurospin: 'eurospin.it', pam: 'pampanorama.it', panorama: 'pampanorama.it', despar: 'despar.it',
+  eurospar: 'despar.it', interspar: 'despar.it', bennet: 'bennet.com', iper: 'iper.it', famila: 'famila.it',
+  penny: 'pennymarket.it', md: 'mdspa.it', crai: 'crai-supermercati.it', sigma: 'supersigma.com', unes: 'unes.it',
+  ilgigante: 'ilgigante.net', gigante: 'ilgigante.net', tigros: 'tigros.it', basko: 'basko.it', tuodi: 'tuodi.it',
+  ally: 'ally.it', aldi: 'aldi.it', decathlon: 'decathlon.it', ikea: 'ikea.com', ikeafamily: 'ikea.com',
+  mediaworld: 'mediaworld.it', unieuro: 'unieuro.it', euronics: 'euronics.it', expert: 'expertonline.it',
+  trony: 'trony.it', feltrinelli: 'lafeltrinelli.it', lafeltrinelli: 'lafeltrinelli.it', mondadori: 'mondadoristore.it',
+  giunti: 'giuntialpunto.it', sephora: 'sephora.it', douglas: 'douglas.it', kiko: 'kikocosmetics.com',
+  tigota: 'tigota.it', acquaesapone: 'acquaesapone.it', acquasapone: 'acquaesapone.it', pinalli: 'pinalli.it',
+  limoni: 'limoni.it', marionnaud: 'marionnaud.it', yvesrocher: 'yves-rocher.it', bottegaverde: 'bottegaverde.it',
+  lerbolario: 'erbolario.com', erbolario: 'erbolario.com', ovs: 'ovs.it', upim: 'upim.it', coin: 'coin.it',
+  rinascente: 'rinascente.it', zara: 'zara.com', hm: 'hm.com', calzedonia: 'calzedonia.com',
+  intimissimi: 'intimissimi.com', tezenis: 'tezenis.com', benetton: 'benetton.com', pittarosso: 'pittarosso.com',
+  deichmann: 'deichmann.com', footlocker: 'footlocker.it', leroymerlin: 'leroymerlin.it', bricoman: 'bricoman.it',
+  bricocenter: 'bricocenter.it', obi: 'obi-italia.it', brico: 'bricoio.it', bricoio: 'bricoio.it',
+  toyscenter: 'toyscenter.it', prenatal: 'prenatal.com', arcaplanet: 'arcaplanet.it', maxizoo: 'maxizoo.it',
+  isola: 'isoladeitesori.it', isoladeitesori: 'isoladeitesori.it', gamestop: 'gamestop.it', kasanova: 'kasanova.it',
+  maisonsdumonde: 'maisonsdumonde.com', tiger: 'flyingtiger.com', flyingtiger: 'flyingtiger.com',
+  mondoconvenienza: 'mondoconvenienza.it', cisalfa: 'cisalfasport.it', sportler: 'sportler.com',
+  autogrill: 'autogrill.com', eni: 'eni.com', enilive: 'enilive.com', q8: 'q8.it', ip: 'ip.gruppoapi.com',
+  esso: 'esso.it', trenitalia: 'trenitalia.com', italo: 'italotreno.com', ita: 'ita-airways.com',
+  ryanair: 'ryanair.com', payback: 'payback.it', amex: 'americanexpress.com', mcdonalds: 'mcdonalds.it',
+  burgerking: 'burgerking.it', lush: 'lush.com', primark: 'primark.com', terranova: 'terranovastyle.com',
+  carpisa: 'carpisa.it', yamamay: 'yamamay.com', piazzaitalia: 'piazzaitalia.it', globo: 'globoshop.it',
+  naturasi: 'naturasi.it', eataly: 'eataly.net', esselungaacasa: 'esselunga.it', famiglia: '',
+};
+
+function siteKey(name) {
+  return norm(name).replace(/&/g, 'e').replace(/[^a-z0-9]/g, '');
+}
+
+function guessSite(name) {
+  const k = siteKey(name);
+  if (!k) return '';
+  if (KNOWN_SITES[k]) return KNOWN_SITES[k];
+  // "Coop Alleanza 3.0", "Conad Superstore"… -> prima parola conosciuta
+  const words = norm(name).split(/[^a-z0-9]+/).filter(Boolean);
+  for (let i = words.length; i > 0; i--) {
+    const w = words.slice(0, i).join('');
+    if (KNOWN_SITES[w]) return KNOWN_SITES[w];
+  }
+  return k.length >= 3 ? k + '.it' : '';
+}
+
+function cleanSite(s) {
+  s = String(s || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').split(/[/?#]/)[0];
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(s) && s.length <= 60 ? s : '';
+}
+
+const siteOf = (c) => cleanSite(c.site) || guessSite(c.name);
+const logoUrl = (site) => `https://www.google.com/s2/favicons?domain=${encodeURIComponent(site)}&sz=128`;
+
+/** Crea l'immagine del logo; se il logo non esiste o è troppo piccolo, la toglie da sola. */
+function autoLogo(site, cls) {
+  const im = new Image();
+  im.className = cls;
+  im.alt = '';
+  im.decoding = 'async';
+  im.referrerPolicy = 'no-referrer';
+  im.hidden = true;
+  im.onload = () => { im.hidden = im.naturalWidth < 32; };
+  im.onerror = () => im.remove();
+  im.src = logoUrl(site);
+  return im;
+}
+
 let cards = loadCards();
 
 function loadCards() {
@@ -129,6 +201,10 @@ function render() {
     label.className = 'tile-label';
     label.append(name, owner);
     btn.append(label);
+    if (!c.img) {
+      const site = siteOf(c);
+      if (site) btn.prepend(autoLogo(site, 'tile-logo'));
+    }
     btn.onclick = () => showCard(c.id);
     li.appendChild(btn);
     grid.appendChild(li);
@@ -260,6 +336,15 @@ function fillShow(c) {
   badge.classList.toggle('has-img', !!c.img);
   badge.style.backgroundImage = c.img ? `url("${c.img}")` : '';
   badge.textContent = c.img ? '' : (c.name.trim()[0] || '?').toUpperCase();
+  if (!c.img && siteOf(c)) {
+    const im = autoLogo(siteOf(c), 'badge-logo');
+    im.onload = () => {
+      if (im.naturalWidth >= 32) { im.hidden = false; badge.textContent = ''; badge.classList.add('auto-logo'); badge.appendChild(im); }
+    };
+    badge.classList.remove('auto-logo');
+  } else {
+    badge.classList.remove('auto-logo');
+  }
   $('#showName').textContent = c.name;
   $('#showOwner').textContent = c.owner ? 'Carta di ' + c.owner : '';
   $('#showOwner').hidden = !c.owner;
@@ -302,13 +387,24 @@ let editingId = null;
 let editColor = COLORS[4];
 let editImg = '';
 
+let logoTimer = null;
 function renderLogo() {
   const p = $('#logoPreview');
   p.classList.toggle('has-img', !!editImg);
   p.style.backgroundImage = editImg ? `url("${editImg}")` : '';
-  p.textContent = editImg ? '' : 'Nessuna';
+  p.replaceChildren();
   $('#logoRemove').hidden = !editImg;
+  const site = cleanSite(form.site.value) || guessSite(form.name.value);
+  form.site.placeholder = guessSite(form.name.value) || 'es. negozio.it';
+  if (editImg) return;
+  p.textContent = 'Nessun logo';
+  if (!site) return;
+  const im = autoLogo(site, 'preview-logo');
+  im.onload = () => {
+    if (im.naturalWidth >= 32) { p.textContent = ''; im.hidden = false; p.appendChild(im); }
+  };
 }
+function renderLogoSoon() { clearTimeout(logoTimer); logoTimer = setTimeout(renderLogo, 500); }
 
 /** Riduce l'immagine a formato carta (~30 KB) per non appesantire il telefono. */
 async function makeCardImage(file) {
@@ -375,6 +471,7 @@ function openEditor(id) {
   form.note.value = c ? (c.note || '') : '';
   editColor = c ? c.color : COLORS[(active().length * 7 + 4) % COLORS.length];
   editImg = c ? (c.img || '') : '';
+  form.site.value = c ? (c.site || '') : '';
   renderLogo();
   $('#editDelete').hidden = !c;
   $('#editScan').hidden = !!c;
@@ -384,6 +481,8 @@ function openEditor(id) {
 }
 
 form.number.addEventListener('input', updatePreview);
+form.name.addEventListener('input', renderLogoSoon);
+form.site.addEventListener('input', renderLogoSoon);
 form.format.addEventListener('change', updatePreview);
 
 form.addEventListener('submit', (e) => {
@@ -399,6 +498,7 @@ form.addEventListener('submit', (e) => {
     owner: form.owner.value.trim(),
     note: form.note.value.trim(),
     img: editImg || undefined,
+    site: cleanSite(form.site.value) || undefined,
     updatedAt: now(),
   };
   if (editingId) {
@@ -634,7 +734,7 @@ async function streamBytes(bytes, transform) {
 function packCards(list) {
   return list.map((c) => (c.deleted
     ? [c.id, c.updatedAt, 1]
-    : [c.id, c.updatedAt, 0, c.name, c.number, c.format, c.color, c.owner || '', c.note || '']));
+    : [c.id, c.updatedAt, 0, c.name, c.number, c.format, c.color, c.owner || '', c.note || '', c.site || '']));
 }
 
 function unpackCards(arr) {
@@ -643,7 +743,7 @@ function unpackCards(arr) {
     if (!Array.isArray(a) || typeof a[0] !== 'string') continue;
     if (a[2] === 1) { out.push({ id: a[0], updatedAt: +a[1] || 0, deleted: true }); continue; }
     out.push(sanitize({
-      id: a[0], updatedAt: a[1], name: a[3], number: a[4], format: a[5], color: a[6], owner: a[7], note: a[8],
+      id: a[0], updatedAt: a[1], name: a[3], number: a[4], format: a[5], color: a[6], owner: a[7], note: a[8], site: a[9],
     }));
   }
   return out.filter(Boolean);
@@ -663,6 +763,7 @@ function sanitize(c) {
     color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : COLORS[4],
     owner: String(c.owner || '').slice(0, 30).trim(),
     note: String(c.note || '').slice(0, 300),
+    site: cleanSite(c.site) || undefined,
     img: (typeof c.img === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(c.img) && c.img.length < 400000) ? c.img : undefined,
   };
 }

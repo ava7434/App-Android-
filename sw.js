@@ -1,6 +1,7 @@
 // Service worker: l'app funziona anche senza connessione.
 // Strategia: risponde subito dalla cache e aggiorna in background.
-const CACHE = 'carte-v2';
+const CACHE = 'carte-v3';
+const LOGOS = 'carte-loghi';
 const ASSETS = [
   './', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest',
   'vendor/JsBarcode.all.min.js', 'vendor/qrcode.js', 'vendor/zxing.min.js',
@@ -14,14 +15,26 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== LOGOS).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  const url = new URL(req.url);
+  // Loghi dei negozi: una volta scaricati restano sul telefono (anche offline)
+  if (req.method === 'GET' && url.hostname === 'www.google.com' && url.pathname === '/s2/favicons') {
+    e.respondWith(caches.open(LOGOS).then(async (cache) => {
+      const hit = await cache.match(req);
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res.ok || res.type === 'opaque') cache.put(req, res.clone());
+      return res;
+    }));
+    return;
+  }
+  if (req.method !== 'GET' || url.origin !== location.origin) return;
   const key = req.mode === 'navigate' ? 'index.html' : req;
   e.respondWith(
     caches.open(CACHE).then(async (cache) => {
