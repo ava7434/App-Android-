@@ -216,7 +216,7 @@ legend { font-size: 14px; color: var(--muted); padding: 0; margin-bottom: 8px; }
 
 /* Logo automatico: occupa tutta la scheda */
 .tile-logo {
-  position: absolute; inset: 10px 10px 30px; width: calc(100% - 20px); height: calc(100% - 40px);
+  position: absolute; inset: 10px 10px 30px; margin: auto; width: calc(100% - 20px); height: calc(100% - 40px);
   object-fit: contain; z-index: 1;
 }
 .tile.has-logo { background: #fff !important; color: #17191c; justify-content: flex-end; padding: 0 10px 7px; border: 1px solid rgba(0,0,0,.06); }
@@ -230,5 +230,6 @@ legend { font-size: 14px; color: var(--muted); padding: 0; margin-bottom: 8px; }
   box-shadow: 0 2px 8px rgba(0,0,0,.18); padding: 14px;
 }
 .show-badge.auto-logo { position: relative; display: block; }
-.badge-logo { position: absolute; inset: 14px; width: calc(100% - 28px); height: calc(100% - 28px); object-fit: contain; }
+.badge-logo { position: absolute; inset: 14px; margin: auto; width: calc(100% - 28px); height: calc(100% - 28px); object-fit: contain; }
 .preview-logo { width: 48px; height: 48px; object-fit: contain; background: #fff; border-radius: 10px; padding: 4px; }
+#logoSearch { color: var(--accent); }

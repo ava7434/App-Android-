@@ -6,7 +6,7 @@
  * Condivisione tra familiari con link, QR o file: niente cloud.
  * ============================================================ */
 
-const APP_VERSION = 5;
+const APP_VERSION = 6;
 const STORE_KEY = 'carte.v1';
 const OWNER_KEY = 'carte.filtro';
 const TOMBSTONE_DAYS = 180;
@@ -68,6 +68,8 @@ const KNOWN_SITES = {
   ryanair: 'ryanair.com', payback: 'payback.it', amex: 'americanexpress.com', mcdonalds: 'mcdonalds.it',
   burgerking: 'burgerking.it', lush: 'lush.com', primark: 'primark.com', terranova: 'terranovastyle.com',
   carpisa: 'carpisa.it', yamamay: 'yamamay.com', piazzaitalia: 'piazzaitalia.it', globo: 'globoshop.it',
+  scarpescarpe: 'scarpescarpe.it', scarpeescarpe: 'scarpescarpe.it', stroili: 'stroilioro.com',
+  stroilioro: 'stroilioro.com', auchan: 'auchan.it', chicco: 'chicco.it', caddys: 'caddys.it',
   naturasi: 'naturasi.it', eataly: 'eataly.net', esselungaacasa: 'esselunga.it', famiglia: '',
 };
 
@@ -79,13 +81,16 @@ function guessSite(name) {
   const k = siteKey(name);
   if (!k) return '';
   if (KNOWN_SITES[k]) return KNOWN_SITES[k];
+  const k2 = norm(name).replace(/[^a-z0-9]/g, '');
+  if (KNOWN_SITES[k2]) return KNOWN_SITES[k2];
   // "Coop Alleanza 3.0", "Conad Superstore"… -> prima parola conosciuta
-  const words = norm(name).split(/[^a-z0-9]+/).filter(Boolean);
+  const words = norm(name).replace(/\d+$/, '').split(/[^a-z0-9]+/).filter(Boolean);
   for (let i = words.length; i > 0; i--) {
     const w = words.slice(0, i).join('');
     if (KNOWN_SITES[w]) return KNOWN_SITES[w];
   }
-  return k.length >= 3 ? k + '.it' : '';
+  const base = k.replace(/\d+$/, '');
+  return base.length >= 3 ? base + '.it' : '';
 }
 
 function cleanSite(s) {
@@ -94,10 +99,9 @@ function cleanSite(s) {
 }
 
 const siteOf = (c) => cleanSite(c.site) || guessSite(c.name);
-const logoUrls = (site) => [
-  `https://www.google.com/s2/favicons?domain=${encodeURIComponent(site)}&sz=128`,
-  `https://icons.duckduckgo.com/ip3/${encodeURIComponent(site)}.ico`,
-];
+// Solo Google: il servizio di riserva restituiva icone "non trovato" al posto dei loghi
+const logoUrls = (site) => [`https://www.google.com/s2/favicons?domain=${encodeURIComponent(site)}&sz=256`];
+const MIN_LOGO = 48; // sotto questa misura il logo verrebbe sgranato: meglio il colore
 
 /** Crea l'immagine del logo; se il logo non esiste o è troppo piccolo, la toglie da sola. */
 function autoLogo(site, cls) {
@@ -113,8 +117,10 @@ function autoLogo(site, cls) {
   const next = () => { if (i < urls.length) im.src = urls[i++]; else im.remove(); };
   im.onerror = next;
   im.addEventListener('load', () => {
-    if (im.naturalWidth < 32 && i < urls.length) { next(); return; }
-    im.hidden = im.naturalWidth < 32;
+    if (im.naturalWidth < MIN_LOGO && i < urls.length) { next(); return; }
+    im.hidden = im.naturalWidth < MIN_LOGO;
+    // Non ingrandire oltre la misura reale, altrimenti si vede sgranato
+    im.style.maxWidth = im.style.maxHeight = im.naturalWidth + 'px';
     im.dispatchEvent(new Event('logo'));
   });
   next();
@@ -412,6 +418,7 @@ function renderLogo() {
   $('#logoRemove').hidden = !editImg;
   const site = cleanSite(form.site.value) || guessSite(form.name.value);
   form.site.placeholder = guessSite(form.name.value) || 'es. negozio.it';
+  $('#logoSearch').href = 'https://www.google.com/search?tbm=isch&q=' + encodeURIComponent((form.name.value.trim() || 'negozio') + ' logo');
   if (editImg) return;
   p.textContent = 'Nessun logo';
   if (!site) return;
